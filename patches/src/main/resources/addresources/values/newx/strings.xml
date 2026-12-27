@@ -497,6 +497,10 @@
     <string name="piko_newx_remove_share_tracking_query_summary">Removes the a= and s= attribution parameters from shared X links while preserving other query parameters</string>
     <string name="piko_newx_canonical_urls_title">Use canonical URLs</string>
     <string name="piko_newx_canonical_urls_summary">Shows expanded URL names in posts and profiles and opens them instead of shortened t.co URLs</string>
+    <string name="piko_newx_standalone_tweet_deeplinks_title">Open tweet links in standalone view</string>
+    <string name="piko_newx_standalone_tweet_deeplinks_summary">Opens external tweet deep links directly in the post detail screen instead of injecting them into the Home timeline</string>
+    <string name="piko_newx_standalone_tweet_notifications_title">Open tweet notifications in standalone view</string>
+    <string name="piko_newx_standalone_tweet_notifications_summary">Opens tapped tweet notifications directly in the post detail screen instead of injecting them into the Home timeline</string>
 
     <string name="piko_newx_restart_title">Restart X?</string>
     <string name="piko_newx_restart_summary">Restart the app now to apply this change.</string>
