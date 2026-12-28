@@ -759,4 +759,29 @@
     <string name="piko_newx_profile_info_rel_days_ago">%1$dd ago</string>
     <string name="piko_newx_profile_info_rel_months_ago">%1$dmo ago</string>
     <string name="piko_newx_profile_info_rel_years_ago">%1$dy ago</string>
+
+    <string name="piko_newx_xchat_edit_history_title">Show X Chat edit history</string>
+    <string name="piko_newx_xchat_edit_history_summary">Adds a View edit history option to the long-press menu of edited X Chat messages showing previous versions and timestamps</string>
+    <string name="piko_newx_xchat_view_edit_history">View edit history</string>
+    <string name="piko_newx_xchat_edit_history_dialog_title">Edit history</string>
+    <string name="piko_newx_xchat_edit_history_summary_single">1 edit · %1$d versions</string>
+    <string name="piko_newx_xchat_edit_history_summary_plural">%1$d edits · %2$d versions</string>
+    <string name="piko_newx_xchat_edit_history_badge_original">Original</string>
+    <string name="piko_newx_xchat_edit_history_badge_edit">Edit %1$d</string>
+    <string name="piko_newx_xchat_edit_history_badge_current">Current</string>
+    <string name="piko_newx_xchat_edit_history_empty_text">(No text)</string>
+    <string name="piko_newx_xchat_edit_history_unavailable">Edit history is not available for this message.</string>
+    <string name="piko_newx_xchat_edit_history_no_previous_versions">This message is marked as edited, but X did not store any previous versions locally.</string>
+    <string name="piko_newx_xchat_edit_history_tap_to_copy">Tap to copy</string>
+    <string name="piko_newx_xchat_edit_history_copied_version">Copied %1$s</string>
+    <string name="piko_newx_xchat_edit_history_copied_all">Copied edit history</string>
+    <string name="piko_newx_xchat_edit_history_copy_all">Copy all</string>
+    <string name="piko_newx_xchat_edit_history_close">Close</string>
+    <string name="piko_newx_xchat_edit_history_timestamp_with_relative">%1$s (%2$s)</string>
+    <string name="piko_newx_xchat_edit_history_rel_just_now">just now</string>
+    <string name="piko_newx_xchat_edit_history_rel_minutes_ago">%1$dm ago</string>
+    <string name="piko_newx_xchat_edit_history_rel_hours_ago">%1$dh ago</string>
+    <string name="piko_newx_xchat_edit_history_rel_days_ago">%1$dd ago</string>
+    <string name="piko_newx_xchat_edit_history_rel_months_ago">%1$dmo ago</string>
+    <string name="piko_newx_xchat_edit_history_rel_years_ago">%1$dy ago</string>
 </resources>
