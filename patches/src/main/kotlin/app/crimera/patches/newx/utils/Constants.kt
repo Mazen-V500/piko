@@ -56,6 +56,8 @@ internal object Constants {
     const val PROFILE_INFO_CONTINUATION_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/ProfileInfoContinuation;"
     const val PROFILE_INFO_SETTINGS_FRAGMENT_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/ProfileInfoSettingsFragment;"
     const val STANDALONE_POST_DEEPLINK_HELPER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/StandalonePostDeeplinkHelper;"
+    const val XCHAT_EDIT_HISTORY_HELPER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/XChatEditHistoryHelper;"
+    const val XCHAT_EDIT_HISTORY_ACTION_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/XChatEditHistoryAction;"
     const val POLL_RESULTS_FORMATTER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/PollResultsFormatter;"
     const val FONT_CLASS = "$EXTENSION_PACKAGE/misc/UpdateFont"
     const val FONT_UPDATE_DESCRIPTOR = "$FONT_CLASS;"
