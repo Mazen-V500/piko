@@ -11,6 +11,7 @@ import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.newx.models.patchBooleanFieldGetter
 import app.crimera.patches.newx.models.patchBridge
 import app.crimera.patches.newx.models.patchObjectFieldGetter
 import app.crimera.patches.newx.models.requireBridge
@@ -30,6 +31,8 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -39,6 +42,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 private const val STRING_BUILDER_DESCRIPTOR = "Ljava/lang/StringBuilder;"
@@ -84,6 +88,7 @@ internal data class ResolvedEditItemModel(
 internal data class ResolvedMessageInfoModel(
     val type: String,
     val showTimestampField: FieldReference,
+    val showEditedField: FieldReference?,
 )
 
 internal sealed interface ToStringToken {
@@ -101,7 +106,9 @@ private sealed interface AbstractValue {
 
 /**
  * Rewrites `XChatEditHistoryAction` to directly extend NewX's resolved `MessageAction` abstract
- * base class (`c1`), widening `MessageAction` and its no-arg `<init>()V` to public non-final.
+ * base class (`c1`), widening `MessageAction` to public non-final and ensuring a public no-arg
+ * `<init>()V` exists (synthesizing one when R8 stripped it) so `XChatEditHistoryAction.<init>`
+ * invokes its direct superclass constructor on every Android ART verifier version.
  */
 internal fun attachMessageActionSuperclass(messageActionType: String) {
     val baseClass = mutableClassDefBy(messageActionType)
@@ -137,14 +144,45 @@ internal fun attachMessageActionSuperclass(messageActionType: String) {
     val actionClass = mutableClassDefBy(XCHAT_EDIT_HISTORY_ACTION_DESCRIPTOR)
     actionClass.setSuperClass(messageActionType)
 
-    // R8 strips the empty constructor of the abstract MessageAction base; its own subclasses
-    // (e.g. CopyText) then invoke Object.<init>() directly, which ART accepts for any superclass
-    // in the chain. Mirror that shape when no base constructor exists.
-    if (baseCtor == null) return
-
-    baseCtor.accessFlags =
-        (baseCtor.accessFlags and AccessFlags.PRIVATE.value.inv() and AccessFlags.PROTECTED.value.inv()) or
-            AccessFlags.PUBLIC.value
+    if (baseCtor == null) {
+        // R8 strips the empty <init>()V on abstract MessageAction (`c1`). Synthesize a clean
+        // public <init>()V { super(); } on `c1` so our cross-package subclass invokes its direct
+        // superclass constructor and satisfies strict ART/JVM verifiers everywhere.
+        val ctorImpl =
+            MethodImplementationBuilder(1).apply {
+                addInstruction(
+                    BuilderInstruction35c(
+                        Opcode.INVOKE_DIRECT,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        ImmutableMethodReference(OBJECT_DESCRIPTOR, "<init>", emptyList(), "V"),
+                    ),
+                )
+                addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            }.methodImplementation
+        baseClass.methods.add(
+            MutableMethod(
+                ImmutableMethod(
+                    messageActionType,
+                    "<init>",
+                    emptyList(),
+                    "V",
+                    AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                    emptySet(),
+                    emptySet(),
+                    ctorImpl,
+                ),
+            ),
+        )
+    } else {
+        baseCtor.accessFlags =
+            (baseCtor.accessFlags and AccessFlags.PRIVATE.value.inv() and AccessFlags.PROTECTED.value.inv()) or
+                AccessFlags.PUBLIC.value
+    }
     val actionCtor =
         requireExactlyOne(
             "XChatEditHistoryAction(Object) constructor",
@@ -305,10 +343,14 @@ internal fun resolveOptionalMessageInfoModel(classLookup: (String) -> ClassDef?)
     if (showTimestampField.type != KOTLIN_INSTANT_DESCRIPTOR) {
         return null
     }
-    mutableClassDefBy(match.classDef.type).requirePublicFields(listOf(showTimestampField))
+    val showEditedField =
+        optionalTokenField(tokens, ", showEdited=", "MessageInfo.showEdited")
+            ?.takeIf { it.type == "Z" }
+    mutableClassDefBy(match.classDef.type).requirePublicFields(listOfNotNull(showTimestampField, showEditedField))
     return ResolvedMessageInfoModel(
         type = match.classDef.type,
         showTimestampField = showTimestampField,
+        showEditedField = showEditedField,
     )
 }
 
@@ -602,6 +644,13 @@ internal fun patchHelperBridges(
             field = messageInfo.showTimestampField,
             returnType = OBJECT_DESCRIPTOR,
         )
+        messageInfo.showEditedField?.let { showEditedField ->
+            helperClass.patchBooleanFieldGetter(
+                name = "getMessageInfoShowEdited",
+                ownerDescriptor = messageInfo.type,
+                field = showEditedField,
+            )
+        }
     }
 
     helperClass.patchObjectFieldGetter(

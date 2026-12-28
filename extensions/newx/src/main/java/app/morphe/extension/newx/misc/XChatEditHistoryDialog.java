@@ -162,6 +162,31 @@ final class XChatEditHistoryDialog {
             container.addView(subtitleView, subtitleParams);
         }
 
+        if (model.notice != null && !model.notice.isEmpty()) {
+            TextView noticeView = new TextView(activity);
+            noticeView.setText(model.notice);
+            noticeView.setTextColor(secondaryText);
+            noticeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            noticeView.setGravity(Gravity.START);
+            noticeView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            noticeView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+            int pad = Theme.dpToPx(activity, 12f);
+            noticeView.setPadding(pad, pad, pad, pad);
+
+            GradientDrawable noticeBg = new GradientDrawable();
+            noticeBg.setColor(cardBackground);
+            noticeBg.setCornerRadius(cardRadius);
+            noticeBg.setStroke(borderPx, dividerColor);
+            noticeView.setBackground(noticeBg);
+
+            LinearLayout.LayoutParams noticeParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            noticeParams.bottomMargin = cardGap;
+            container.addView(noticeView, noticeParams);
+        }
+
         String tapToCopyHint = strings.get("piko_newx_xchat_edit_history_tap_to_copy");
         String copiedVersionTemplate = strings.get("piko_newx_xchat_edit_history_copied_version");
 

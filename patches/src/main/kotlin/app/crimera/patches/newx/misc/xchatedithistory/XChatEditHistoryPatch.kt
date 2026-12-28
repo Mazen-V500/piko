@@ -149,7 +149,7 @@ val newXShowXChatEditHistoryPatch =
             )
 
             // 1. Append XChatEditHistoryAction in LongPress.buildActions() for edited messages only.
-            hookLongPressBuildActions(longPressMenu.buildActionsMethod)
+            hookLongPressBuildActions(mutableClassDefBy(longPressMenu.type), longPressMenu.buildActionsMethod)
 
             // 2. Handle XChatEditHistoryAction in sort-order, icon, destructive, and label mappers.
             hookStaticMessageActionMapper(sortOrderMatch.classDef, sortOrderMatch.method) { resultReg ->
@@ -193,7 +193,24 @@ private fun wireNewXUtilsInitIfNeeded() {
     }
 }
 
-private fun hookLongPressBuildActions(buildActionsMethod: MutableMethod) {
+/**
+ * Hooks every `return-object` of `LongPress.buildActions()` (`f4.a` / `g4.a`) to append
+ * `XChatEditHistoryAction` for edited messages.
+ *
+ * R8 reuses `p0` (`this`) mid-method for `pendingMessage` (which is `null` on all sent messages),
+ * so we first expand the frame by 1 register via [cloneMutable]: `cloneMutable` shifts `p0` up by
+ * 1 and copies it into the original `p0` slot at entry, leaving the shifted `p0` untouched across
+ * the entire method body so every return site still holds the pristine `LongPress` instance.
+ */
+private fun hookLongPressBuildActions(
+    ownerClass: MutableClass,
+    originalMethod: MutableMethod,
+) {
+    val buildActionsMethod =
+        originalMethod.cloneMutable(additionalRegisters = 1).also { expanded ->
+            ownerClass.methods.remove(originalMethod)
+            ownerClass.methods.add(expanded)
+        }
     val returnIndices =
         buildActionsMethod.instructions.indices.filter { index ->
             buildActionsMethod.instructions[index].opcode == Opcode.RETURN_OBJECT
@@ -201,19 +218,19 @@ private fun hookLongPressBuildActions(buildActionsMethod: MutableMethod) {
     if (returnIndices.isEmpty()) {
         throw PatchException("NewX LongPress.buildActions() has no return-object instructions")
     }
-    val thisReg = buildActionsMethod.p0Register
+    val preservedThisReg = buildActionsMethod.p0Register
     val appendRef = methodReference(APPEND_ACTION_METHOD)
 
     for (returnIndex in returnIndices.asReversed()) {
         val retReg = (buildActionsMethod.instructions[returnIndex] as OneRegisterInstruction).registerA
         buildActionsMethod.insertHook(
             index = returnIndex,
-            excludedRegisters = listOf(thisReg, retReg),
+            excludedRegisters = listOf(preservedThisReg, retReg),
             relocateBranchTargets = true,
         ) {
             val selfLow = scratchRegister(RegisterLimit.FOUR_BIT)
             val listLow = scratchRegister(RegisterLimit.FOUR_BIT)
-            move(selfLow, thisReg, OBJECT_DESCRIPTOR)
+            move(selfLow, preservedThisReg, OBJECT_DESCRIPTOR)
             move(listLow, retReg, OBJECT_DESCRIPTOR)
             invokeStatic(appendRef, selfLow, listLow)
             moveResult(listLow, LIST_DESCRIPTOR)

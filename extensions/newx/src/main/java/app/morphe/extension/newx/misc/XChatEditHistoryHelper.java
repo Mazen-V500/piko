@@ -100,15 +100,19 @@ public final class XChatEditHistoryHelper {
     static final class EditHistoryModel {
         @Nullable
         final String summarySubtitle;
+        @Nullable
+        final String notice;
         final List<EditRevision> revisions;
         final String copyAllText;
 
         EditHistoryModel(
                 @Nullable String summarySubtitle,
+                @Nullable String notice,
                 List<EditRevision> revisions,
                 String copyAllText
         ) {
             this.summarySubtitle = summarySubtitle;
+            this.notice = notice;
             this.revisions = revisions;
             this.copyAllText = copyAllText;
         }
@@ -120,7 +124,8 @@ public final class XChatEditHistoryHelper {
     /**
      * Hooked into every return site of NewX's {@code LongPress.buildActions()} method.
      * Appends {@link XChatEditHistoryAction} ONLY when the Piko toggle is enabled and the
-     * target message actually has non-empty {@code editHistory}.
+     * target message either has non-empty {@code editHistory} or is flagged edited via
+     * {@code MessageInfo.showEdited}.
      */
     @Nullable
     public static List<Object> appendEditHistoryAction(
@@ -139,7 +144,8 @@ public final class XChatEditHistoryHelper {
                 return actions;
             }
             List<?> editHistory = getEditHistory(message);
-            return appendActionIfEdited(actions, message, editHistory, true);
+            boolean markedEdited = isMessageMarkedEdited(message);
+            return appendActionIfEdited(actions, message, editHistory, markedEdited, true);
         } catch (Throwable t) {
             NewXLogger.printException(
                     () -> "Failed to append X Chat edit history menu action",
@@ -219,7 +225,18 @@ public final class XChatEditHistoryHelper {
             @Nullable List<?> editHistory,
             boolean enabled
     ) {
-        if (!enabled || editHistory == null || editHistory.isEmpty()) {
+        return appendActionIfEdited(actions, message, editHistory, false, enabled);
+    }
+
+    static List<Object> appendActionIfEdited(
+            List<Object> actions,
+            Object message,
+            @Nullable List<?> editHistory,
+            boolean markedEdited,
+            boolean enabled
+    ) {
+        boolean hasHistory = editHistory != null && !editHistory.isEmpty();
+        if (!enabled || (!hasHistory && !markedEdited)) {
             return actions;
         }
         for (Object existing : actions) {
@@ -231,6 +248,18 @@ public final class XChatEditHistoryHelper {
         updated.addAll(actions);
         updated.add(new XChatEditHistoryAction(message));
         return updated;
+    }
+
+    private static boolean isMessageMarkedEdited(@Nullable Object message) {
+        if (message == null) {
+            return false;
+        }
+        try {
+            Object messageInfo = getMessageInfo(message);
+            return messageInfo != null && getMessageInfoShowEdited(messageInfo);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static EditHistoryModel extractModelFromMessage(
@@ -255,6 +284,7 @@ public final class XChatEditHistoryHelper {
 
         long createdEpochMillis = extractEpochMillisSafe(getMessageCreatedInstant(message));
         Object messageInfo = getMessageInfo(message);
+        boolean markedEdited = messageInfo != null && isMessageInfoMarkedEditedSafe(messageInfo);
         long latestEditEpochMillis = messageInfo != null
                 ? extractEpochMillisSafe(getMessageInfoShowTimestamp(messageInfo))
                 : NO_TIMESTAMP;
@@ -268,10 +298,19 @@ public final class XChatEditHistoryHelper {
                 createdEpochMillis,
                 latestEditEpochMillis,
                 nowEpochMillis,
+                markedEdited,
                 locale,
                 zoneId,
                 strings
         );
+    }
+
+    private static boolean isMessageInfoMarkedEditedSafe(Object messageInfo) {
+        try {
+            return getMessageInfoShowEdited(messageInfo);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     static EditHistoryModel buildEditHistoryData(
@@ -285,14 +324,65 @@ public final class XChatEditHistoryHelper {
             ZoneId zoneId,
             StringLookup strings
     ) {
+        return buildEditHistoryData(
+                previousRevisions,
+                currentFullText,
+                currentTextContent,
+                createdEpochMillis,
+                latestEditEpochMillis,
+                nowEpochMillis,
+                false,
+                locale,
+                zoneId,
+                strings
+        );
+    }
+
+    static EditHistoryModel buildEditHistoryData(
+            @Nullable List<RawRevision> previousRevisions,
+            @Nullable String currentFullText,
+            @Nullable String currentTextContent,
+            long createdEpochMillis,
+            long latestEditEpochMillis,
+            long nowEpochMillis,
+            boolean markedEdited,
+            Locale locale,
+            ZoneId zoneId,
+            StringLookup strings
+    ) {
+        String currentBadge = strings.get("piko_newx_xchat_edit_history_badge_current");
+        String emptyTextPlaceholder = strings.get("piko_newx_xchat_edit_history_empty_text");
+
         if (previousRevisions == null || previousRevisions.isEmpty()) {
-            return new EditHistoryModel(null, Collections.emptyList(), "");
+            if (!markedEdited) {
+                return new EditHistoryModel(null, null, Collections.emptyList(), "");
+            }
+            String currentText = selectCurrentText(currentFullText, currentTextContent);
+            long effectiveTimestamp = latestEditEpochMillis != NO_TIMESTAMP
+                    ? latestEditEpochMillis
+                    : createdEpochMillis;
+            String currentTimestampLine = formatTimestampWithRelative(
+                    effectiveTimestamp,
+                    nowEpochMillis,
+                    locale,
+                    zoneId,
+                    strings
+            );
+            List<EditRevision> onlyCurrent = Collections.singletonList(
+                    createRevision(
+                            currentBadge,
+                            currentTimestampLine,
+                            currentText,
+                            emptyTextPlaceholder,
+                            true
+                    )
+            );
+            String notice = strings.get("piko_newx_xchat_edit_history_no_previous_versions");
+            return new EditHistoryModel(null, notice, onlyCurrent, buildCopyAllText(onlyCurrent));
         }
 
         String originalBadge = strings.get("piko_newx_xchat_edit_history_badge_original");
         String editBadgeTemplate = strings.get("piko_newx_xchat_edit_history_badge_edit");
-        String currentBadge = strings.get("piko_newx_xchat_edit_history_badge_current");
-        String emptyTextPlaceholder = strings.get("piko_newx_xchat_edit_history_empty_text");
 
         ArrayList<EditRevision> revisions = new ArrayList<>(previousRevisions.size() + 1);
         for (int index = 0; index < previousRevisions.size(); index++) {
@@ -346,7 +436,7 @@ public final class XChatEditHistoryHelper {
                 : formatString(locale, summaryTemplate, editCount, versionCount);
 
         String copyAllText = buildCopyAllText(revisions);
-        return new EditHistoryModel(summarySubtitle, Collections.unmodifiableList(revisions), copyAllText);
+        return new EditHistoryModel(summarySubtitle, null, Collections.unmodifiableList(revisions), copyAllText);
     }
 
     private static EditRevision createRevision(
@@ -516,6 +606,10 @@ public final class XChatEditHistoryHelper {
     @Nullable
     static Object getMessageInfoShowTimestamp(@Nullable Object messageInfo) {
         return null;
+    }
+
+    static boolean getMessageInfoShowEdited(@Nullable Object messageInfo) {
+        return false;
     }
 
     @Nullable

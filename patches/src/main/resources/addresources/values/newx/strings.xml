@@ -772,6 +772,7 @@
     <string name="piko_newx_xchat_edit_history_badge_current">Current</string>
     <string name="piko_newx_xchat_edit_history_empty_text">(No text)</string>
     <string name="piko_newx_xchat_edit_history_unavailable">Edit history is not available for this message.</string>
+    <string name="piko_newx_xchat_edit_history_no_previous_versions">This message is marked as edited, but X did not store any previous versions locally.</string>
     <string name="piko_newx_xchat_edit_history_tap_to_copy">Tap to copy</string>
     <string name="piko_newx_xchat_edit_history_copied_version">Copied %1$s</string>
     <string name="piko_newx_xchat_edit_history_copied_all">Copied edit history</string>

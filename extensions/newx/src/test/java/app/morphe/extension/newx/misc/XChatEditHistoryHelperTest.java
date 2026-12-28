@@ -42,6 +42,10 @@ public class XChatEditHistoryHelperTest {
         map.put("piko_newx_xchat_edit_history_badge_edit", "Edit %1$d");
         map.put("piko_newx_xchat_edit_history_badge_current", "Current");
         map.put("piko_newx_xchat_edit_history_empty_text", "(No text)");
+        map.put(
+                "piko_newx_xchat_edit_history_no_previous_versions",
+                "This message is marked as edited, but X did not store any previous versions locally."
+        );
         map.put("piko_newx_xchat_edit_history_timestamp_with_relative", "%1$s (%2$s)");
         map.put("piko_newx_xchat_edit_history_rel_just_now", "just now");
         map.put("piko_newx_xchat_edit_history_rel_minutes_ago", "%1$dm ago");
@@ -301,5 +305,45 @@ public class XChatEditHistoryHelperTest {
         assertEquals(action1, action2);
         assertEquals(action1.hashCode(), action2.hashCode());
         assertNotEquals(action1, action3);
+    }
+
+    @Test
+    public void markedEditedWithoutLocalRevisionsStillAppendsActionAndShowsNotice() {
+        List<Object> existing = Collections.singletonList("infoAction");
+        Object message = new Object();
+
+        List<Object> unedited = XChatEditHistoryHelper.appendActionIfEdited(
+                existing, message, Collections.emptyList(), false, true
+        );
+        assertSame(existing, unedited);
+
+        List<Object> editedFlagOnly = XChatEditHistoryHelper.appendActionIfEdited(
+                existing, message, Collections.emptyList(), true, true
+        );
+        assertEquals(2, editedFlagOnly.size());
+        assertTrue(editedFlagOnly.get(1) instanceof XChatEditHistoryAction);
+        assertSame(message, ((XChatEditHistoryAction) editedFlagOnly.get(1)).message);
+
+        long editedTs = Instant.parse("2026-06-15T10:05:00Z").toEpochMilli();
+        long now = Instant.parse("2026-06-15T10:10:00Z").toEpochMilli();
+        EditHistoryModel model = XChatEditHistoryHelper.buildEditHistoryData(
+                Collections.emptyList(),
+                "Current edited text",
+                "Current edited text",
+                XChatEditHistoryHelper.NO_TIMESTAMP,
+                editedTs,
+                now,
+                true,
+                Locale.US,
+                ZoneOffset.UTC,
+                TEST_STRINGS
+        );
+        assertNotNull(model.notice);
+        assertTrue(model.notice.contains("marked as edited"));
+        assertEquals(1, model.revisions.size());
+        assertEquals("Current", model.revisions.get(0).badge);
+        assertEquals("Current edited text", model.revisions.get(0).displayText);
+        assertTrue(model.revisions.get(0).isCurrent);
+        assertNotNull(model.revisions.get(0).timestampLine);
     }
 }
